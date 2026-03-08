@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>Кликер</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+
+<style>
+  :root {
+    --gold:   #f5c842;
+    --gold2:  #ffed87;
+    --glow:   #ffe066;
+    --dark:   #0a0a0f;
+    --panel:  #111118;
+    --border: #2a2a3a;
+    --green:  #39ff8a;
+    --text:   #e8e0ff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--dark);
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--text);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* ── starfield bg ── */
+  #stars {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(ellipse 60% 40% at 50% 0%, #1a0a3a55 0%, transparent 70%),
+      radial-gradient(ellipse 40% 30% at 80% 80%, #0a1a3a44 0%, transparent 60%);
+  }
+  #stars::before, #stars::after {
+    content: '';
+    position: absolute; inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 20% 30%, #fff8 0%, transparent 100%),
+      radial-gradient(1px 1px at 55% 15%, #fff6 0%, transparent 100%),
+      radial-gradient(1px 1px at 75% 60%, #fff7 0%, transparent 100%),
+      radial-gradient(1px 1px at 10% 80%, #fff5 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 10%, #fff8 0%, transparent 100%),
+      radial-gradient(1px 1px at 40% 90%, #fff4 0%, transparent 100%),
+      radial-gradient(1px 1px at 65% 40%, #fff6 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 30% 55%, #fff9 0%, transparent 100%),
+      radial-gradient(1px 1px at 85% 75%, #fff5 0%, transparent 100%),
+      radial-gradient(1px 1px at 5%  45%, #fff7 0%, transparent 100%);
+    animation: twinkle 4s ease-in-out infinite alternate;
+  }
+  #stars::after { animation-duration: 6s; animation-delay: -2s; opacity: .6; }
+  @keyframes twinkle { from{opacity:.4} to{opacity:1} }
+
+  /* ── layout ── */
+  #app {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 420px;
+    display: flex; flex-direction: column;
+    align-items: center;
+    padding: 0 20px 24px;
+    min-height: 100dvh;
+  }
+
+  /* ── header ── */
+  header {
+    width: 100%;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 0 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px; font-weight: 900;
+    letter-spacing: 4px; text-transform: uppercase;
+    color: var(--gold);
+    text-shadow: 0 0 14px var(--glow);
+  }
+  .lvl-badge {
+    font-size: 11px; color: var(--gold2);
+    border: 1px solid var(--gold);
+    border-radius: 20px;
+    padding: 3px 10px;
+    letter-spacing: 1px;
+    box-shadow: 0 0 8px #f5c84233;
+  }
+
+  /* ── balance ── */
+  .balance-wrap {
+    text-align: center;
+    margin-bottom: 6px;
+  }
+  .balance-label {
+    font-size: 10px; letter-spacing: 3px; color: #888; text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .balance {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(32px, 10vw, 48px);
+    font-weight: 900;
+    color: var(--gold);
+    text-shadow: 0 0 30px var(--glow), 0 0 60px #f5c84255;
+    letter-spacing: 2px;
+    line-height: 1;
+    transition: transform .08s;
+  }
+  .balance.pop { transform: scale(1.08); }
+  .currency { font-size: .45em; opacity: .8; }
+
+  /* ── stats row ── */
+  .stats {
+    display: flex; gap: 16px;
+    margin: 10px 0 28px;
+  }
+  .stat {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    text-align: center;
+  }
+  .stat-val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 16px; font-weight: 700;
+    color: var(--green);
+    text-shadow: 0 0 10px #39ff8a66;
+  }
+  .stat-lbl { font-size: 9px; color: #666; letter-spacing: 1px; margin-top: 2px; }
+
+  /* ── circle ── */
+  .circle-wrap {
+    position: relative;
+    width: clamp(220px, 65vw, 280px);
+    height: clamp(220px, 65vw, 280px);
+    margin-bottom: 28px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    -webkit-user-select: none; user-select: none;
+  }
+
+  /* outer ring pulse */
+  .ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 2px solid var(--gold);
+    box-shadow: 0 0 20px var(--glow), inset 0 0 20px #f5c84211;
+    animation: ringPulse 2.8s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes ringPulse {
+    0%,100% { opacity: .6; transform: scale(1); box-shadow: 0 0 20px var(--glow), inset 0 0 20px #f5c84211; }
+    50%      { opacity: 1;  transform: scale(1.015); box-shadow: 0 0 40px var(--glow), inset 0 0 40px #f5c84222; }
+  }
+
+  /* second rotating ring */
+  .ring2 {
+    position: absolute;
+    inset: -10px; border-radius: 50%;
+    border: 1px dashed #f5c84244;
+    animation: spin 12s linear infinite;
+    pointer-events: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* main circle */
+  .circle {
+    width: 88%; height: 88%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse 60% 50% at 38% 35%, #2a1a00, #140e00 60%, #0a0800 100%);
+    border: 2px solid #3a2a00;
+    box-shadow:
+      0 0 0 1px #f5c84222,
+      0 8px 40px #0008,
+      inset 0 2px 20px #f5c84215,
+      inset 0 -4px 30px #00000088;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+    transition: transform .12s cubic-bezier(.2,.8,.3,1.4), box-shadow .12s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* shimmer inside circle */
+  .circle::before {
+    content: '';
+    position: absolute;
+    top: 10%; left: 15%;
+    width: 50%; height: 30%;
+    background: radial-gradient(ellipse, #f5c84218 0%, transparent 80%);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .circle-icon {
+    font-size: clamp(38px, 12vw, 52px);
+    line-height: 1;
+    filter: drop-shadow(0 0 12px #f5c842);
+    transition: transform .1s;
+    pointer-events: none;
+  }
+  .circle-hint {
+    font-size: 10px; letter-spacing: 3px; color: #f5c84288;
+    text-transform: uppercase; margin-top: 6px;
+    pointer-events: none;
+  }
+
+  /* press animation */
+  .circle-wrap:active .circle {
+    transform: scale(.93);
+    box-shadow:
+      0 0 0 1px #f5c84244,
+      0 2px 15px #0006,
+      inset 0 4px 40px #f5c84230,
+      inset 0 -2px 10px #00000066;
+  }
+  .circle-wrap:active .ring {
+    animation: none;
+    opacity: 1;
+    box-shadow: 0 0 60px var(--glow), 0 0 100px #f5c84244, inset 0 0 40px #f5c84222;
+  }
+  .circle-wrap:active .circle-icon { transform: scale(.88); }
+
+  /* ── floating +$ text ── */
+  .float-text {
+    position: fixed;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 22px; font-weight: 900;
+    color: var(--gold2);
+    text-shadow: 0 0 12px var(--glow);
+    pointer-events: none;
+    z-index: 999;
+    animation: floatUp .9s ease-out forwards;
+    white-space: nowrap;
+  }
+  @keyframes floatUp {
+    0%   { opacity: 1;   transform: translateY(0)   scale(1); }
+    70%  { opacity: 1;   transform: translateY(-60px) scale(1.1); }
+    100% { opacity: 0;   transform: translateY(-90px) scale(.8); }
+  }
+
+  /* ── particles ── */
+  .particle {
+    position: fixed;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--gold);
+    pointer-events: none;
+    z-index: 998;
+    animation: particleFly var(--dur, .8s) ease-out forwards;
+  }
+  @keyframes particleFly {
+    0%   { opacity: 1; transform: translate(0,0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0); }
+  }
+
+  /* ── progress bar ── */
+  .xp-wrap {
+    width: 100%; margin-bottom: 20px;
+  }
+  .xp-label {
+    display: flex; justify-content: space-between;
+    font-size: 10px; color: #666; margin-bottom: 5px; letter-spacing: 1px;
+  }
+  .xp-track {
+    height: 4px; background: var(--panel);
+    border-radius: 2px; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .xp-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--gold2));
+    border-radius: 2px;
+    box-shadow: 0 0 8px var(--glow);
+    transition: width .4s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* ── upgrades ── */
+  .section-title {
+    width: 100%;
+    font-size: 10px; letter-spacing: 3px; color: #555;
+    text-transform: uppercase; margin-bottom: 12px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  .upgrades { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+
+  .upg-btn {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    display: flex; align-items: center; gap: 12px;
+    cursor: pointer;
+    transition: border-color .2s, background .2s, transform .1s;
+    color: var(--text);
+    text-align: left;
+  }
+  .upg-btn:active { transform: scale(.98); }
+  .upg-btn.can-buy {
+    border-color: #f5c84255;
+    background: #1a1400;
+    box-shadow: 0 0 14px #f5c84210;
+  }
+  .upg-btn.can-buy:hover { border-color: var(--gold); }
+  .upg-btn.maxed { border-color: #39ff8a33; opacity: .7; cursor: default; }
+  .upg-btn.cant-buy { opacity: .45; cursor: not-allowed; }
+
+  .upg-icon { font-size: 22px; width: 34px; text-align: center; flex-shrink: 0; }
+  .upg-info { flex: 1; }
+  .upg-name { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 700; margin-bottom: 2px; }
+  .upg-desc { font-size: 10px; color: #666; }
+  .upg-right { text-align: right; flex-shrink: 0; }
+  .upg-cost {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px; font-weight: 700;
+    color: var(--gold);
+  }
+  .upg-level { font-size: 9px; color: #555; margin-top: 2px; }
+
+  /* ── toast ── */
+  .toast {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #1a1200; border: 1px solid var(--gold);
+    color: var(--gold2); padding: 10px 20px;
+    border-radius: 30px; font-size: 13px; letter-spacing: 1px;
+    box-shadow: 0 0 20px #f5c84244;
+    opacity: 0; pointer-events: none; z-index: 1000;
+    transition: opacity .3s, transform .3s;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── pulse ring on buy ── */
+  @keyframes burstRing {
+    0%   { transform: scale(1); opacity: .8; }
+    100% { transform: scale(1.5); opacity: 0; }
+  }
+  .burst {
+    position: fixed; border-radius: 50%;
+    border: 3px solid var(--gold);
+    pointer-events: none; z-index: 997;
+    animation: burstRing .6s ease-out forwards;
+  }
+</style>
+</head>
+<body>
+<div id="stars"></div>
+<div id="app">
+
+  <header>
+    <div class="logo">CLICKER</div>
+    <div class="lvl-badge" id="lvlBadge">LVL 1</div>
+  </header>
+
+  <div class="balance-wrap">
+    <div class="balance-label">БАЛАНС</div>
+    <div class="balance" id="balance">0 <span class="currency">💰</span></div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-val" id="statClick">+1</div>
+      <div class="stat-lbl">ЗА КЛИК</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="statAuto">+0</div>
+      <div class="stat-lbl">В СЕК</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="statTotal">0</div>
+      <div class="stat-lbl">КЛИКОВ</div>
+    </div>
+  </div>
+
+  <div class="circle-wrap" id="circleWrap">
+    <div class="ring2"></div>
+    <div class="ring"></div>
+    <div class="circle" id="circle">
+      <div class="circle-icon">💰</div>
+      <div class="circle-hint">TAP</div>
+    </div>
+  </div>
+
+  <div class="xp-wrap">
+    <div class="xp-label">
+      <span id="xpText">XP 0 / 100</span>
+      <span id="xpPct">0%</span>
+    </div>
+    <div class="xp-track">
+      <div class="xp-fill" id="xpFill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <div class="section-title">УЛУЧШЕНИЯ</div>
+
+  <div class="upgrades" id="upgrades"></div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── Telegram WebApp ───────────────────────────────────────────
+const tg = window.Telegram?.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+  tg.setHeaderColor('#0a0a0f');
+  tg.setBackgroundColor('#0a0a0f');
+}
+
+// ─── State ────────────────────────────────────────────────────
+const SAVE_KEY = 'clicker_v2';
+
+const UPGRADES = [
+  { id:'click2', icon:'⚡', name:'Быстрые пальцы', desc:'+2 к клику',      cost:50,   type:'click', val:2,  max:10 },
+  { id:'auto1',  icon:'🤖', name:'Авто-бот',       desc:'+1 💰 в секунду', cost:150,  type:'auto',  val:1,  max:10 },
+  { id:'click5', icon:'💥', name:'Мега-удар',       desc:'+5 к клику',      cost:400,  type:'click', val:5,  max:8  },
+  { id:'auto5',  icon:'🚀', name:'Гипер-авто',      desc:'+5 💰 в секунду', cost:1200, type:'auto',  val:5,  max:8  },
+  { id:'click20',icon:'💎', name:'Алмазный клик',   desc:'+20 к клику',     cost:5000, type:'click', val:20, max:5  },
+  { id:'auto20', icon:'🏭', name:'Фабрика',         desc:'+20 💰 в секунду',cost:15000,type:'auto',  val:20, max:5  },
+];
+
+function defaultState() {
+  return { balance: 0, perClick: 1, autoIncome: 0, totalClicks: 0, totalEarned: 0, levels:{} };
+}
+
+function load() {
+  try { return { ...defaultState(), ...JSON.parse(localStorage.getItem(SAVE_KEY)||'{}') }; }
+  catch { return defaultState(); }
+}
+function save() { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+
+let state = load();
+
+// ─── XP / Level ───────────────────────────────────────────────
+function xpFor(lvl) { return Math.floor(100 * Math.pow(1.6, lvl - 1)); }
+function getLevel() {
+  let lvl = 1, earned = state.totalEarned;
+  while (earned >= xpFor(lvl)) { earned -= xpFor(lvl); lvl++; }
+  return { lvl, earned, need: xpFor(lvl) };
+}
+
+// ─── DOM refs ─────────────────────────────────────────────────
+const $balance    = document.getElementById('balance');
+const $statClick  = document.getElementById('statClick');
+const $statAuto   = document.getElementById('statAuto');
+const $statTotal  = document.getElementById('statTotal');
+const $xpFill     = document.getElementById('xpFill');
+const $xpText     = document.getElementById('xpText');
+const $xpPct      = document.getElementById('xpPct');
+const $lvlBadge   = document.getElementById('lvlBadge');
+const $upgrades   = document.getElementById('upgrades');
+const $toast      = document.getElementById('toast');
+const $circleWrap = document.getElementById('circleWrap');
+const $circleIcon = document.querySelector('.circle-icon');
+
+// ─── Render ───────────────────────────────────────────────────
+function fmt(n) {
+  if (n >= 1e9) return (n/1e9).toFixed(1)+'B';
+  if (n >= 1e6) return (n/1e6).toFixed(1)+'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1)+'K';
+  return Math.floor(n).toString();
+}
+
+function render() {
+  $balance.innerHTML = fmt(state.balance) + ' <span class="currency">💰</span>';
+  $statClick.textContent = '+' + fmt(state.perClick);
+  $statAuto.textContent  = '+' + fmt(state.autoIncome);
+  $statTotal.textContent = fmt(state.totalClicks);
+
+  const { lvl, earned, need } = getLevel();
+  const pct = Math.min(100, Math.round(earned / need * 100));
+  $xpFill.style.width = pct + '%';
+  $xpText.textContent = `XP ${fmt(earned)} / ${fmt(need)}`;
+  $xpPct.textContent  = pct + '%';
+  $lvlBadge.textContent = 'LVL ' + lvl;
+
+  // circle icon changes with level
+  const icons = ['💰','💵','💎','🏆','👑','⭐','🌟','✨','🔥','💫'];
+  $circleIcon.textContent = icons[Math.min(lvl - 1, icons.length - 1)];
+
+  renderUpgrades();
+}
+
+function renderUpgrades() {
+  $upgrades.innerHTML = '';
+  UPGRADES.forEach(upg => {
+    const lvl = state.levels[upg.id] || 0;
+    const cost = Math.floor(upg.cost * Math.pow(1.8, lvl));
+    const maxed = lvl >= upg.max;
+    const canBuy = !maxed && state.balance >= cost;
+
+    const btn = document.createElement('button');
+    btn.className = 'upg-btn ' + (maxed ? 'maxed' : canBuy ? 'can-buy' : 'cant-buy');
+    btn.innerHTML = `
+      <div class="upg-icon">${upg.icon}</div>
+      <div class="upg-info">
+        <div class="upg-name">${upg.name}</div>
+        <div class="upg-desc">${upg.desc}</div>
+      </div>
+      <div class="upg-right">
+        <div class="upg-cost">${maxed ? '✓ MAX' : fmt(cost) + ' 💰'}</div>
+        <div class="upg-level">${lvl} / ${upg.max}</div>
+      </div>`;
+
+    if (!maxed) btn.addEventListener('click', () => buyUpgrade(upg, cost));
+    $upgrades.appendChild(btn);
+  });
+}
+
+// ─── Click ────────────────────────────────────────────────────
+function doClick(clientX, clientY) {
+  state.balance      += state.perClick;
+  state.totalClicks  += 1;
+  state.totalEarned  += state.perClick;
+  save();
+
+  // balance pop
+  $balance.classList.remove('pop');
+  void $balance.offsetWidth;
+  $balance.classList.add('pop');
+  setTimeout(() => $balance.classList.remove('pop'), 120);
+
+  // floating text
+  spawnFloat(clientX, clientY, '+' + fmt(state.perClick) + ' 💰');
+  // particles
+  spawnParticles(clientX, clientY);
+  // haptic
+  if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+
+  render();
+}
+
+$circleWrap.addEventListener('click', e => doClick(e.clientX, e.clientY));
+$circleWrap.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  doClick(t.clientX, t.clientY);
+}, { passive: false });
+
+// ─── Floating +$ ──────────────────────────────────────────────
+function spawnFloat(x, y, text) {
+  const el = document.createElement('div');
+  el.className = 'float-text';
+  el.textContent = text;
+  el.style.cssText = `left:${x - 30}px; top:${y - 20}px;`;
+  document.body.appendChild(el);
+  el.addEventListener('animationend', () => el.remove());
+}
+
+// ─── Particles ────────────────────────────────────────────────
+function spawnParticles(cx, cy) {
+  const count = 8 + Math.floor(Math.random() * 6);
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement('div');
+    el.className = 'particle';
+    const angle  = (Math.PI * 2 * i) / count + Math.random() * .5;
+    const dist   = 40 + Math.random() * 60;
+    const tx = Math.cos(angle) * dist;
+    const ty = Math.sin(angle) * dist;
+    const dur = (.5 + Math.random() * .5) + 's';
+    const size = 4 + Math.random() * 5;
+    const colors = ['#f5c842','#ffed87','#ffe066','#ffffff','#39ff8a'];
+    const color  = colors[Math.floor(Math.random() * colors.length)];
+    el.style.cssText =
+      `left:${cx}px; top:${cy}px;
+       width:${size}px; height:${size}px;
+       background:${color};
+       --tx:${tx}px; --ty:${ty}px; --dur:${dur};`;
+    document.body.appendChild(el);
+    el.addEventListener('animationend', () => el.remove());
+  }
+}
+
+// ─── Buy upgrade ──────────────────────────────────────────────
+function buyUpgrade(upg, cost) {
+  if (state.balance < cost) return;
+  state.balance -= cost;
+  state.levels[upg.id] = (state.levels[upg.id] || 0) + 1;
+  if (upg.type === 'click') state.perClick   += upg.val;
+  if (upg.type === 'auto')  state.autoIncome += upg.val;
+  save();
+
+  showToast(`${upg.icon} ${upg.name} улучшен!`);
+  if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+  render();
+}
+
+// ─── Toast ────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  $toast.textContent = msg;
+  $toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $toast.classList.remove('show'), 2200);
+}
+
+// ─── Auto income ──────────────────────────────────────────────
+setInterval(() => {
+  if (state.autoIncome <= 0) return;
+  state.balance     += state.autoIncome;
+  state.totalEarned += state.autoIncome;
+  save();
+  render();
+}, 1000);
+
+// ─── Initial render ───────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
